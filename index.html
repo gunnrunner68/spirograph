@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spirograph Generator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            overflow: hidden;
+        }
+
+        #canvas {
+            display: block;
+            background: #0f0f1e;
+            cursor: crosshair;
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 1rem 2rem;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            border-bottom: 2px solid #ff6b6b;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: #ff6b6b;
+        }
+
+        .mode-toggle {
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            padding: 0.6rem 1.2rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: 2px solid #ff6b6b;
+            border-radius: 8px;
+            background: transparent;
+            color: #ff6b6b;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            background: #ff6b6b;
+            color: #1a1a2e;
+            transform: translateY(-2px);
+        }
+
+        button.active {
+            background: #ff6b6b;
+            color: #1a1a2e;
+        }
+
+        .controls-panel {
+            position: fixed;
+            top: 70px;
+            right: -350px;
+            width: 320px;
+            height: calc(100vh - 70px);
+            background: rgba(26, 26, 46, 0.98);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            transition: right 0.4s ease;
+            overflow-y: auto;
+            border-left: 2px solid #ff6b6b;
+            z-index: 99;
+        }
+
+        .controls-panel.visible {
+            right: 0;
+        }
+
+        .control-toggle {
+            position: fixed;
+            top: 120px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: #ff6b6b;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #1a1a2e;
+            transition: all 0.3s ease;
+            z-index: 98;
+        }
+
+        .control-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        .control-group {
+            margin-bottom: 2rem;
+        }
+
+        .control-group h3 {
+            margin-bottom: 1rem;
+            color: #ff6b6b;
+            font-size: 1.1rem;
+            border-bottom: 1px solid #ff6b6b;
+            padding-bottom: 0.5rem;
+        }
+
+        .control-item {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #aaa;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            cursor: pointer;
+            border: none;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: 2px solid #333;
+            border-radius: 5px;
+            background: #222;
+            cursor: pointer;
+        }
+
+        select {
+            width: 100%;
+            padding: 0.6rem;
+            background: #222;
+            color: #eee;
+            border: 2px solid #333;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .value-display {
+            display: inline-block;
+            float: right;
+            color: #ff6b6b;
+            font-weight: 600;
+        }
+
+        .preset-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .preset-btn {
+            padding: 0.5rem;
+            font-size: 0.8rem;
+            border: 1px solid #444;
+        }
+
+        .info {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(26, 26, 46, 0.9);
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            border: 1px solid #ff6b6b;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        .info-item {
+            margin: 0.3rem 0;
+        }
+
+        .info-label {
+            color: #ff6b6b;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Spirograph Generator</h1>
+        <div class="mode-toggle">
+            <button id="simpleBtn" class="active">Simple Mode</button>
+            <button id="advancedBtn">Advanced Mode</button>
+            <button id="clearBtn">Clear</button>
+        </div>
+    </div>
+
+    <button class="control-toggle" id="controlToggle">⚙</button>
+
+    <div class="controls-panel" id="controlsPanel">
+        <div class="control-group">
+            <h3>Pattern</h3>
+            <div class="control-item">
+                <label>Outer Radius (R) <span class="value-display" id="rValue">150</span></label>
+                <input type="range" id="outerRadius" min="50" max="300" value="150">
+            </div>
+            <div class="control-item">
+                <label>Inner Radius (r) <span class="value-display" id="rInnerValue">75</span></label>
+                <input type="range" id="innerRadius" min="10" max="200" value="75">
+            </div>
+            <div class="control-item">
+                <label>Pen Distance (d) <span class="value-display" id="dValue">50</span></label>
+                <input type="range" id="penDistance" min="1" max="150" value="50">
+            </div>
+            <div class="preset-buttons">
+                <button class="preset-btn" data-preset="flower">Flower</button>
+                <button class="preset-btn" data-preset="star">Star</button>
+                <button class="preset-btn" data-preset="gear">Gear</button>
+                <button class="preset-btn" data-preset="spiral">Spiral</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3>Colors</h3>
+            <div class="control-item">
+                <label>Color Mode</label>
+                <select id="colorMode">
+                    <option value="single">Single Color</option>
+                    <option value="rainbow">Rainbow</option>
+                    <option value="gradient">Gradient</option>
+                </select>
+            </div>
+            <div class="control-item" id="singleColorControl">
+                <label>Color</label>
+                <input type="color" id="singleColor" value="#ff6b6b">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <h3>Animation</h3>
+            <div class="control-item">
+                <label>Speed <span class="value-display" id="speedValue">2</span></label>
+                <input type="range" id="speed" min="1" max="10" value="2">
+            </div>
+            <div class="control-item">
+                <label>Line Width <span class="value-display" id="widthValue">2</span></label>
+                <input type="range" id="lineWidth" min="1" max="5" value="2">
+            </div>
+            <div class="control-item">
+                <label>Display Time (sec) <span class="value-display" id="displayValue">3</span></label>
+                <input type="range" id="displayTime" min="1" max="10" value="3">
+            </div>
+        </div>
+    </div>
+
+    <div class="info" id="info">
+        <div class="info-item"><span class="info-label">Mode:</span> <span id="modeDisplay">Simple</span></div>
+        <div class="info-item"><span class="info-label">Drawing:</span> <span id="drawingStatus">Ready</span></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        class Spirograph {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.isSimpleMode = true;
+                this.isDrawing = false;
+                this.animationId = null;
+                this.currentAngle = 0;
+                this.points = [];
+
+                // Default parameters
+                this.R = 150;  // Outer circle radius
+                this.r = 75;   // Inner circle radius
+                this.d = 50;   // Pen distance from inner circle center
+                this.speed = 2;
+                this.lineWidth = 2;
+                this.displayTime = 3000;
+                this.colorMode = 'single';
+                this.color = '#ff6b6b';
+
+                this.setupCanvas();
+                this.bindEvents();
+                this.startSimpleMode();
+            }
+
+            setupCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                this.centerX = this.canvas.width / 2;
+                this.centerY = this.canvas.height / 2;
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.setupCanvas());
+
+                document.getElementById('simpleBtn').addEventListener('click', () => this.switchMode(true));
+                document.getElementById('advancedBtn').addEventListener('click', () => this.switchMode(false));
+                document.getElementById('clearBtn').addEventListener('click', () => this.clear());
+                document.getElementById('controlToggle').addEventListener('click', () => this.toggleControls());
+
+                // Range inputs
+                document.getElementById('outerRadius').addEventListener('input', (e) => {
+                    this.R = parseInt(e.target.value);
+                    document.getElementById('rValue').textContent = this.R;
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                });
+
+                document.getElementById('innerRadius').addEventListener('input', (e) => {
+                    this.r = parseInt(e.target.value);
+                    document.getElementById('rInnerValue').textContent = this.r;
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                });
+
+                document.getElementById('penDistance').addEventListener('input', (e) => {
+                    this.d = parseInt(e.target.value);
+                    document.getElementById('dValue').textContent = this.d;
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                });
+
+                document.getElementById('speed').addEventListener('input', (e) => {
+                    this.speed = parseInt(e.target.value);
+                    document.getElementById('speedValue').textContent = this.speed;
+                });
+
+                document.getElementById('lineWidth').addEventListener('input', (e) => {
+                    this.lineWidth = parseInt(e.target.value);
+                    document.getElementById('widthValue').textContent = this.lineWidth;
+                });
+
+                document.getElementById('displayTime').addEventListener('input', (e) => {
+                    this.displayTime = parseInt(e.target.value) * 1000;
+                    document.getElementById('displayValue').textContent = e.target.value;
+                });
+
+                document.getElementById('colorMode').addEventListener('change', (e) => {
+                    this.colorMode = e.target.value;
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                });
+
+                document.getElementById('singleColor').addEventListener('input', (e) => {
+                    this.color = e.target.value;
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                });
+
+                // Preset buttons
+                document.querySelectorAll('.preset-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        this.loadPreset(e.target.dataset.preset);
+                    });
+                });
+            }
+
+            loadPreset(preset) {
+                const presets = {
+                    flower: { R: 200, r: 100, d: 80 },
+                    star: { R: 150, r: 50, d: 40 },
+                    gear: { R: 180, r: 60, d: 100 },
+                    spiral: { R: 250, r: 150, d: 120 }
+                };
+
+                if (presets[preset]) {
+                    this.R = presets[preset].R;
+                    this.r = presets[preset].r;
+                    this.d = presets[preset].d;
+
+                    document.getElementById('outerRadius').value = this.R;
+                    document.getElementById('innerRadius').value = this.r;
+                    document.getElementById('penDistance').value = this.d;
+                    document.getElementById('rValue').textContent = this.R;
+                    document.getElementById('rInnerValue').textContent = this.r;
+                    document.getElementById('dValue').textContent = this.d;
+
+                    if (!this.isSimpleMode && !this.isDrawing) this.startDrawing();
+                }
+            }
+
+            switchMode(simple) {
+                this.isSimpleMode = simple;
+                document.getElementById('simpleBtn').classList.toggle('active', simple);
+                document.getElementById('advancedBtn').classList.toggle('active', !simple);
+                document.getElementById('modeDisplay').textContent = simple ? 'Simple' : 'Advanced';
+
+                if (simple) {
+                    document.getElementById('controlsPanel').classList.remove('visible');
+                    this.startSimpleMode();
+                } else {
+                    this.stopDrawing();
+                }
+            }
+
+            toggleControls() {
+                document.getElementById('controlsPanel').classList.toggle('visible');
+            }
+
+            startSimpleMode() {
+                if (!this.isSimpleMode) return;
+                this.randomizeParameters();
+                this.startDrawing();
+            }
+
+            randomizeParameters() {
+                this.R = Math.floor(Math.random() * 150) + 100;
+                this.r = Math.floor(Math.random() * (this.R - 50)) + 30;
+                this.d = Math.floor(Math.random() * 100) + 20;
+                this.colorMode = ['single', 'rainbow', 'gradient'][Math.floor(Math.random() * 3)];
+                this.color = `hsl(${Math.random() * 360}, 70%, 60%)`;
+            }
+
+            startDrawing() {
+                this.stopDrawing();
+                this.clear();
+                this.currentAngle = 0;
+                this.points = [];
+                this.isDrawing = true;
+                document.getElementById('drawingStatus').textContent = 'Drawing...';
+                this.draw();
+            }
+
+            stopDrawing() {
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+                this.isDrawing = false;
+                document.getElementById('drawingStatus').textContent = 'Ready';
+            }
+
+            calculatePoint(t) {
+                const x = (this.R - this.r) * Math.cos(t) + this.d * Math.cos((this.R - this.r) / this.r * t);
+                const y = (this.R - this.r) * Math.sin(t) - this.d * Math.sin((this.R - this.r) / this.r * t);
+                return { x: x + this.centerX, y: y + this.centerY };
+            }
+
+            getColor(progress) {
+                if (this.colorMode === 'single') {
+                    return this.color;
+                } else if (this.colorMode === 'rainbow') {
+                    return `hsl(${progress * 360}, 70%, 60%)`;
+                } else if (this.colorMode === 'gradient') {
+                    return `hsl(${progress * 180 + 180}, 70%, 60%)`;
+                }
+            }
+
+            draw() {
+                const maxAngle = Math.PI * 2 * this.lcm(this.R - this.r, this.r) / this.r;
+                const step = 0.01 * this.speed;
+
+                const point = this.calculatePoint(this.currentAngle);
+                this.points.push(point);
+
+                if (this.points.length > 1) {
+                    const progress = this.currentAngle / maxAngle;
+                    this.ctx.strokeStyle = this.getColor(progress);
+                    this.ctx.lineWidth = this.lineWidth;
+                    this.ctx.lineCap = 'round';
+                    this.ctx.lineJoin = 'round';
+
+                    this.ctx.beginPath();
+                    const prev = this.points[this.points.length - 2];
+                    this.ctx.moveTo(prev.x, prev.y);
+                    this.ctx.lineTo(point.x, point.y);
+                    this.ctx.stroke();
+                }
+
+                this.currentAngle += step;
+
+                if (this.currentAngle < maxAngle) {
+                    this.animationId = requestAnimationFrame(() => this.draw());
+                } else {
+                    this.isDrawing = false;
+                    document.getElementById('drawingStatus').textContent = 'Complete';
+
+                    setTimeout(() => {
+                        if (this.isSimpleMode) {
+                            this.startSimpleMode();
+                        } else {
+                            this.startDrawing();
+                        }
+                    }, this.displayTime);
+                }
+            }
+
+            gcd(a, b) {
+                return b === 0 ? a : this.gcd(b, a % b);
+            }
+
+            lcm(a, b) {
+                return Math.abs(a * b) / this.gcd(a, b);
+            }
+
+            clear() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            }
+        }
+
+        const spirograph = new Spirograph();
+    </script>
+</body>
+</html>
